@@ -26,7 +26,7 @@ seen, which is useless for a new one. Here, every model is tested on traders tha
 - 19,708 training rows are exact copies, all from 5 traders. Without them the final model is at 81.5% and the
   benchmark at 77.3%, but the gain is no longer significant (p = 0.072).
 
-The full write-up is in [report/report.pdf](report/report.pdf).
+The full write-up is in [report.pdf](report.pdf).
 
 ## Running it
 
