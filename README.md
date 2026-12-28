@@ -1,55 +1,46 @@
-# Who are the high-frequency traders? (AMF, Challenge Data no. 50)
+# High-frequency trader detection (AMF data challenge)
 
-Mathis Grandjean. Introduction to Machine Learning, MSc in Financial Engineering, EDHEC, 2026-2027.
+Mathis Grandjean, MSc in Financial Engineering, EDHEC. Machine learning course project, December 2026.
 
-**The product.** A classifier that tells a market regulator whether a participant trades at high
-frequency (HFT), part of the time (MIX) or not at all (NON HFT), from its order-book behaviour alone,
-and ranks participants for review. Every model is judged on traders it has never seen.
+The AMF (French market regulator) wants to know which market participants are high-frequency traders. The data
+comes from [ENS Challenge Data no. 50](https://challengedata.ens.fr/challenges/50): about 106,000 rows of
+order-book statistics, but only 86 labelled traders, each one HFT, MIX or NON HFT.
 
-## Contents
+The catch is that traders are easy to recognise. From a single row, a random forest can tell which of the 86
+traders it comes from 91% of the time. So a model can score well just by remembering traders it has already
+seen, which is useless for a new one. Here, every model is tested on traders that were not in its training set.
 
-| File | What it is |
-|---|---|
-| `report/report.pdf` | The report (6 pages). Source: `report/report.tex`. |
-| `hft_classifier.ipynb` | All the code, in one notebook. |
-| `data/` | The challenge files: `x_train.csv`, `y_train.csv`, `x_test.csv`. Source: https://challengedata.ens.fr/challenges/50 |
+## Results
 
-## The idea in four steps
-
-1. **The trap.** From one row, a random forest names the right trader 90.7% of the time. A model can
-   be right just by recognising a trader it has already seen.
-2. **The evaluation.** 5-fold cross-validation by trader, repeated 10 times: all the rows of a
-   trader are on the same side.
-3. **The model.** LightGBM with default settings on 35 raw features and 35 relative features (the gap
-   to the other traders of the same stock and day).
-4. **The decision.** The probabilities of the rows of a trader are averaged. No threshold.
-
-## Results on traders never seen
-
-| | Accuracy [95% interval] | HFT traders found |
+| On unseen traders | Accuracy | HFT found |
 |---|---|---|
-| AMF benchmark (random forest, then thresholds) | 77.2% [69.0, 85.1] | 31% |
-| Same forest, average of the probabilities | 80.6% [72.8, 87.9] | 55% |
-| **Final model** | **82.2%** [74.4, 89.3] | **55%** |
+| AMF benchmark | 77.2% | 31% |
+| Same forest, averaging the probabilities | 80.6% | 55% |
+| LightGBM (final model) | 82.2% | 55% |
 
-The two models rank the traders equally well (AUC of the HFT class 0.896 and 0.905): the gain comes mostly
-from the decision rule. It passes a paired permutation test over the 86 traders (p = 0.037) but not a
-more cautious test (p = 0.135): with 86 traders, it is likely, not proven.
+- The benchmark gets 90% on traders it knows and 77% on new ones.
+- Most of the improvement in HFT detection comes from averaging the probabilities of each trader's rows, instead
+  of using the 85% / 50% voting thresholds of the benchmark. Changing the algorithm matters less.
+- 86 traders is a small sample. The accuracy gain over the benchmark has p = 0.037 with a permutation test, but
+  p = 0.135 with a stricter one.
+- 19,708 training rows are exact copies, all from 5 traders. Without them the final model is at 81.5% and the
+  benchmark at 77.3%, but the gain is no longer significant (p = 0.072).
 
-19,708 rows of the training file are exact copies of another row. Without them, the levels hold (77.3% and 81.5%,
-HFT recall 31% and 56%) but the gain is no longer significant at 5% (p = 0.072). Set `DROP_COPIES = True` at the top
-of the notebook to run everything without the copies.
+The full write-up is in [report/report.pdf](report/report.pdf).
 
-## How to run the code
+## Running it
+
+Download `x_train.csv`, `y_train.csv` and `x_test.csv` from the challenge page, put them in `data/`, then:
 
 ```bash
 pip install numpy pandas scipy scikit-learn lightgbm xgboost matplotlib joblib jupyter
-jupyter notebook hft_classifier.ipynb        # then "Run all"
+jupyter notebook hft_classifier.ipynb
 ```
 
-About 35 minutes on 8 cores. `RUN_HEAVY = True`, at the top of the notebook, also runs the search over the settings of LightGBM
-(a few hours). Its result in the report (82.1%) comes from an earlier complete run and is not recomputed
-by default. The notebook also writes `predictions_test_month.csv`, the predicted class of the 85 traders of
-the test month.
+It takes about 35 minutes on 8 cores. Two options at the top of the notebook:
 
-Last executed with Python 3.12, numpy 2.5.5, pandas 3.1.2, scipy 1.18.1, scikit-learn 1.9.1, lightgbm 4.7.0, xgboost 3.4.1.
+- `DROP_COPIES = True` removes the duplicated rows.
+- `RUN_HEAVY = True` adds the LightGBM parameter search, which takes a few hours. The 82.1% in the report comes
+  from an earlier run of it.
+
+Run with Python 3.12, scikit-learn 1.9.1, lightgbm 4.7.0 and xgboost 3.4.1.
